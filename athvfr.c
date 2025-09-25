@@ -117,11 +117,22 @@ inline uint sig_get()
 	return r;
 }
 
+__attribute__((naked))
+__attribute__((section(".ctors")))
 void main()
 {
 	uint sig;
 	uchar err = 0;
 
+	/* initialize r1 and stack */
+	asm volatile("eor r1, r1");
+	SREG = 0;
+#ifdef SPH
+	SPH = RAMEND >> 8;
+#endif
+	SPL = RAMEND & 0xFF;
+
+	/* initialize IO */
 	DDRB = (1 << RST) | (1 << SDI) | (1 << SII) | (1 << SCI) | (1 << SDO);
 
 	/* enter HVSP mode */
@@ -140,7 +151,7 @@ void main()
 		fuse_set(FUSEH, 0xFF);
 		fuse_get();
 		if (fusel != 0x6A || fuseh != 0xFF)
-			err = 2;
+			err = 0x3F;
 	} else if (sig == TINY24 || sig == TINY44 || sig == TINY84 ||
 		sig == TINY25 || sig == TINY45 || sig == TINY85) {
 		chip_ers();
@@ -149,19 +160,32 @@ void main()
 		fuse_set(FUSEE, 0xFF);
 		fuse_get();
 		if (fusel != 0x62 || fuseh != 0xDF || fusee != 0xFF)
-			err = 2;
+			err = 0x3F;
 	} else
-		err = 1;
+		err = 0xFF;
 
 	/* exit HVSP mode */
 	PORTB |= (1 << RST);
 	PORTB &= ~((1 << SCI));
 
-	while (err) {	/* blink LED on SCI to indicate error */
-		PORTB ^= (1 << SCI);
-		if (err == 1)	/* slow blink on unknown signature */
-			_delay_ms(0x400);
-		else		/* fast blink on failed verification */
-			_delay_ms(0x100);
-	}
+	if (!err)
+		goto end;
+
+blink:	/* blink LED on SCI to indicate error */
+	PORTB ^= (1 << SCI);
+	/* delay for cca. err*256*4 clocks */
+	register uchar cnt0 = err, cnt1;
+	asm volatile(
+		"loop0: ldi %1, 0xFF\n\t"
+		"loop1: nop\n\t"
+		"dec %1\n\t"
+		"brne loop1\n\t"
+		"dec %0\n\t"
+		"brne loop0"
+		: "=r"(cnt0), "=r"(cnt1) : "0"(cnt0)
+	);
+	goto blink;
+
+end:	/* stop program */
+	goto end;
 }

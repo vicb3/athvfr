@@ -12,7 +12,7 @@ FUSE_H := 0xdf
 FUSE_E := 0xff
 
 CC := avr-gcc
-CFLAGS := -Os -DF_CPU=$(F_CPU) -mmcu=$(MCU)
+CFLAGS := -Os -DF_CPU=$(F_CPU) -mmcu=$(MCU) -nostartfiles
 
 %.bin: %.o
 	$(CC) $(CFLAGS) -o $@ $<
