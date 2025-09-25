@@ -47,19 +47,19 @@ register uchar fusee asm("r15");
 
 uchar prg(uchar d, uchar i)
 {
-	uint dout = (uint) d << 2;
-	uint iout = (uint) i << 2;
+	uint od = (uint) d << 2;
+	uint oi = (uint) i << 2;
 	char b;
 	uint r = 0;
 
 	while (!(PINB & (1 << SDO)));
 
 	for (b = 10; b >= 0; b--) {
-		if (dout & (1 << b))
+		if (od & (1 << b))
 			PORTB |= (1 << SDI);
 		else
 			PORTB &= ~(1 << SDI);
-		if (iout & (1 << b))
+		if (oi & (1 << b))
 			PORTB |= (1 << SII);
 		else
 			PORTB &= ~(1 << SII);
