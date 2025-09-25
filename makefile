@@ -3,13 +3,27 @@
 
 NAME := athvfr
 
+# target MCU and programmer
 MCU := attiny85
 PRG := usbasp
 
+ifeq ($(subst 13a,13,$(MCU)), attiny13)
+# ATtiny13 / ATtiny13A
+F_CPU := 1200000UL
+FUSEL := 0x6A
+FUSEH := 0xFF
+else
+# ATtiny25 / ATtiny45 / ATtiny85
 F_CPU := 1000000UL
-FUSE_L := 0x62
-FUSE_H := 0xdf
-FUSE_E := 0xff
+FUSEL := 0x62
+FUSEH := 0xDF
+FUSEE := 0xFF
+endif
+
+FUSES := -U lfuse:w:$(FUSEL):m -U hfuse:w:$(FUSEH):m
+ifdef FUSEE
+FUSES += -U efuse:w:$(FUSEE):m
+endif
 
 CC := avr-gcc
 CFLAGS := -Os -DF_CPU=$(F_CPU) -mmcu=$(MCU) -nostartfiles
@@ -36,7 +50,7 @@ flash: $(NAME).hex
 	avrdude -p $(MCU) -c $(PRG) -U flash:w:$(NAME).hex
 
 fuse:
-	avrdude -p $(MCU) -c $(PRG) -U lfuse:w:$(FUSE_L):m -U hfuse:w:$(FUSE_H):m -U efuse:w:$(FUSE_E):m
+	avrdude -p $(MCU) -c $(PRG) $(FUSES)
 
 size: $(NAME).bin
 	avr-size -d $<
